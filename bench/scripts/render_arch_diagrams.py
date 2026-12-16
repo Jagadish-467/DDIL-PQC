@@ -8,18 +8,18 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
 
 
-def box(ax, x, y, w, h, title, body, fc="#f6f8fa", ec="#2b5c8f", title_color="#1b365d", lw=1.4, fs_title=10, fs_body=8.3):
+def box(ax, x, y, w, h, title, body, fc="#f6f8fa", ec="#2b5c8f", title_color="#1b365d", lw=1.4, fs_title=9.8, fs_body=8.0):
     patch = FancyBboxPatch(
         (x, y), w, h,
-        boxstyle="round,pad=0.015,rounding_size=0.02",
+        boxstyle="round,pad=0.012,rounding_size=0.018",
         facecolor=fc, edgecolor=ec, linewidth=lw, zorder=2,
     )
     ax.add_patch(patch)
     if title and body:
-        ax.text(x + w / 2, y + h - 0.032, title, ha="center", va="top",
+        ax.text(x + w / 2, y + h - 0.012, title, ha="center", va="top",
                 fontsize=fs_title, fontweight="bold", color=title_color, zorder=3)
-        ax.text(x + w / 2, y + h / 2 - 0.018, body, ha="center", va="center",
-                fontsize=fs_body, color="#24292f", linespacing=1.35, zorder=3)
+        ax.text(x + w / 2, y + (h - 0.028) / 2, body, ha="center", va="center",
+                fontsize=fs_body, color="#24292f", linespacing=1.32, zorder=3)
     elif title:
         ax.text(x + w / 2, y + h / 2, title, ha="center", va="center",
                 fontsize=fs_title, fontweight="bold", color=title_color, zorder=3)
