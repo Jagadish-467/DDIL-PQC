@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Analyze DDIL-PQC experiment CSVs with 95% confidence intervals and generate matplotlib plots."""
+"""Analyze DDIL-PQC experiment CSVs with 95% confidence intervals and generate publication-ready plots."""
 
 import argparse
 import math
@@ -19,6 +19,8 @@ T_CRIT_95 = {
     16: 2.120, 17: 2.110, 18: 2.101, 19: 2.093, 20: 2.086,
     25: 2.060, 30: 2.042,
 }
+
+PALETTE = ["#2b5c8f", "#e68a00", "#2d9d6b", "#c43c35"]
 
 
 def t_crit_95(n: int) -> float:
@@ -42,6 +44,12 @@ def mean_ci95(series: pd.Series) -> tuple[float, float]:
         return mean, 0.0
     se = float(np.std(vals, ddof=1)) / math.sqrt(n)
     return mean, t_crit_95(n) * se
+
+
+def clipped_yerr(vals: np.ndarray, cis: np.ndarray, upper: float | None = None) -> np.ndarray:
+    lower = np.minimum(vals, cis)
+    hi = cis.copy() if upper is None else np.minimum(np.maximum(0.0, upper - vals), cis)
+    return np.vstack([np.maximum(0.0, lower), np.maximum(0.0, hi)])
 
 
 def summarize_csv(csv_path: Path) -> pd.DataFrame:
@@ -80,6 +88,13 @@ def summarize_csv(csv_path: Path) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def apply_style(ax: plt.Axes) -> None:
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.grid(axis="y", linestyle="--", alpha=0.35)
+    ax.set_axisbelow(True)
+
+
 def plot_e1(summary: pd.DataFrame, out_dir: Path) -> None:
     sub = summary[summary["experiment"] == "E1"].copy()
     if sub.empty:
@@ -87,47 +102,61 @@ def plot_e1(summary: pd.DataFrame, out_dir: Path) -> None:
     conditions = list(dict.fromkeys(sub["condition"]))
     fec_modes = list(dict.fromkeys(sub["fec_mode"]))
 
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+    fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.6))
     x = np.arange(len(conditions))
-    width = 0.8 / max(1, len(fec_modes))
+    width = 0.78 / max(1, len(fec_modes))
 
     for i, mode in enumerate(fec_modes):
         msub = sub[sub["fec_mode"] == mode].set_index("condition").reindex(conditions)
         offset = (i - (len(fec_modes) - 1) / 2) * width
+        color = PALETTE[i % len(PALETTE)]
+
+        c_vals = msub["completion_pct"].fillna(0).to_numpy()
+        c_cis = msub["completion_ci95"].fillna(0).to_numpy()
         axes[0].bar(
-            x + offset,
-            msub["completion_pct"].fillna(0),
-            width,
-            yerr=msub["completion_ci95"].fillna(0),
-            capsize=3,
-            label=mode,
+            x + offset, c_vals, width,
+            yerr=clipped_yerr(c_vals, c_cis, upper=100.0),
+            capsize=3, color=color, edgecolor="white", linewidth=0.5, label=mode,
         )
+
+        l_vals = msub["hs_latency_ms"].fillna(0).to_numpy()
+        l_cis = msub["hs_latency_ci95"].fillna(0).to_numpy()
         axes[1].bar(
-            x + offset,
-            msub["wire_bytes"].fillna(0) / 1024.0,
-            width,
-            yerr=msub["wire_bytes_ci95"].fillna(0) / 1024.0,
-            capsize=3,
-            label=mode,
+            x + offset, np.maximum(l_vals, 0.5), width,
+            yerr=clipped_yerr(np.maximum(l_vals, 0.5), l_cis),
+            capsize=3, color=color, edgecolor="white", linewidth=0.5, label=mode,
         )
 
-    axes[0].set_title("E1: Handshake Completion Rate (95% CI)")
+        w_vals = msub["wire_bytes"].fillna(0).to_numpy() / 1024.0
+        w_cis = msub["wire_bytes_ci95"].fillna(0).to_numpy() / 1024.0
+        axes[2].bar(
+            x + offset, w_vals, width,
+            yerr=clipped_yerr(w_vals, w_cis),
+            capsize=3, color=color, edgecolor="white", linewidth=0.5, label=mode,
+        )
+
+    axes[0].set_title("E1a: Handshake Completion Rate (95% CI)", fontweight="bold")
     axes[0].set_ylabel("Completion (%)")
-    axes[0].set_ylim(0, 110)
-    axes[0].set_xticks(x)
-    axes[0].set_xticklabels(conditions, rotation=20, ha="right")
-    axes[0].legend()
-    axes[0].grid(axis="y", alpha=0.3)
+    axes[0].set_ylim(0, 112)
 
-    axes[1].set_title("E1: Total Wire Overhead (95% CI)")
-    axes[1].set_ylabel("Wire Bytes (KiB)")
-    axes[1].set_xticks(x)
-    axes[1].set_xticklabels(conditions, rotation=20, ha="right")
-    axes[1].legend()
-    axes[1].grid(axis="y", alpha=0.3)
+    axes[1].set_title("E1b: Handshake Latency (Log Scale)", fontweight="bold")
+    axes[1].set_ylabel("Handshake Latency (ms)")
+    axes[1].set_yscale("log")
+    axes[1].set_ylim(1, 20000)
 
-    fig.tight_layout()
-    fig.savefig(out_dir / "e1_fec_strategy.png", dpi=180)
+    axes[2].set_title("E1c: Total Wire Overhead (95% CI)", fontweight="bold")
+    axes[2].set_ylabel("Wire Bytes (KiB)")
+    axes[2].set_ylim(bottom=0)
+
+    for ax in axes:
+        apply_style(ax)
+        ax.set_xticks(x)
+        ax.set_xticklabels(conditions, rotation=22, ha="right", fontsize=9)
+
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=len(fec_modes), frameon=False, bbox_to_anchor=(0.5, 1.02))
+    fig.tight_layout(rect=[0, 0, 1, 0.93])
+    fig.savefig(out_dir / "e1_fec_strategy.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -138,45 +167,58 @@ def plot_e2(summary: pd.DataFrame, out_dir: Path) -> None:
     conditions = list(dict.fromkeys(sub["condition"]))
     modes = list(dict.fromkeys(sub["admission_mode"]))
 
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.3))
+    fig, axes = plt.subplots(1, 3, figsize=(14.5, 4.4))
     x = np.arange(len(conditions))
-    width = 0.35
+    width = 0.34
 
     for i, mode in enumerate(modes):
         msub = sub[sub["admission_mode"] == mode].set_index("condition").reindex(conditions)
         offset = (i - 0.5) * width
+        color = PALETTE[3 if mode == "post_decode_auth" else 2]
+
+        c_vals = msub["completion_pct"].fillna(0).to_numpy()
+        c_cis = msub["completion_ci95"].fillna(0).to_numpy()
         axes[0].bar(
-            x + offset,
-            msub["completion_pct"].fillna(0),
-            width,
-            yerr=msub["completion_ci95"].fillna(0),
-            capsize=3,
-            label=mode,
+            x + offset, c_vals, width,
+            yerr=clipped_yerr(c_vals, c_cis, upper=100.0),
+            capsize=3, color=color, edgecolor="white", linewidth=0.5, label=mode,
         )
+
+        f_vals = msub["post_decode_auth_failures_sum"].fillna(0).to_numpy()
         axes[1].bar(
-            x + offset,
-            msub["post_decode_auth_failures_sum"].fillna(0),
-            width,
-            label=mode,
+            x + offset, f_vals, width,
+            color=color, edgecolor="white", linewidth=0.5, label=mode,
         )
 
-    axes[0].set_title("E2: Handshake Survival Under Shard Injection")
+        r_vals = msub["rejection_pct"].fillna(0).to_numpy()
+        r_cis = msub["rejection_ci95"].fillna(0).to_numpy()
+        axes[2].bar(
+            x + offset, r_vals, width,
+            yerr=clipped_yerr(r_vals, r_cis, upper=100.0),
+            capsize=3, color=color, edgecolor="white", linewidth=0.5, label=mode,
+        )
+
+    axes[0].set_title("E2a: Handshake Survival Under Shard Injection", fontweight="bold")
     axes[0].set_ylabel("Completion (%)")
-    axes[0].set_ylim(0, 110)
-    axes[0].set_xticks(x)
-    axes[0].set_xticklabels(conditions)
-    axes[0].legend()
-    axes[0].grid(axis="y", alpha=0.3)
+    axes[0].set_ylim(0, 112)
 
-    axes[1].set_title("E2: Wasted Post-Decode RS+ML-DSA Failures")
-    axes[1].set_ylabel("Failed Decodes / Auth Cycles")
-    axes[1].set_xticks(x)
-    axes[1].set_xticklabels(conditions)
-    axes[1].legend()
-    axes[1].grid(axis="y", alpha=0.3)
+    axes[1].set_title("E2b: Wasted Post-Decode RS+ML-DSA Failures", fontweight="bold")
+    axes[1].set_ylabel("Failed Decode / Auth Cycles (Count)")
+    axes[1].set_ylim(bottom=0)
 
-    fig.tight_layout()
-    fig.savefig(out_dir / "e2_shard_admission.png", dpi=180)
+    axes[2].set_title("E2c: Pre-Decoder Merkle Rejection Share", fontweight="bold")
+    axes[2].set_ylabel("Rejected / Total Shards (%)")
+    axes[2].set_ylim(bottom=0)
+
+    for ax in axes:
+        apply_style(ax)
+        ax.set_xticks(x)
+        ax.set_xticklabels(conditions, fontsize=9.5)
+
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 1.02))
+    fig.tight_layout(rect=[0, 0, 1, 0.93])
+    fig.savefig(out_dir / "e2_shard_admission.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -187,31 +229,57 @@ def plot_e3(summary: pd.DataFrame, out_dir: Path) -> None:
     conditions = list(dict.fromkeys(sub["condition"]))
     modes = list(dict.fromkeys(sub["recovery_mode"]))
 
-    fig, ax = plt.subplots(figsize=(9, 4.5))
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.4))
     x = np.arange(len(conditions))
-    width = 0.35
+    width = 0.34
 
     for i, mode in enumerate(modes):
         msub = sub[sub["recovery_mode"] == mode].set_index("condition").reindex(conditions)
         offset = (i - 0.5) * width
-        ax.bar(
-            x + offset,
-            msub["hs_latency_ms"].fillna(0),
-            width,
-            yerr=msub["hs_latency_ci95"].fillna(0),
-            capsize=3,
-            label=mode,
+        color = PALETTE[0 if mode == "retransmit_only" else 2]
+
+        # Plot total recovery / handshake time (uses blackout_ms when > 0 else hs_latency_ms)
+        eff_ms = np.where(
+            msub["blackout_ms"].fillna(0).to_numpy() > 0,
+            msub["blackout_ms"].fillna(0).to_numpy(),
+            msub["hs_latency_ms"].fillna(0).to_numpy(),
+        )
+        eff_ci = np.where(
+            msub["blackout_ms"].fillna(0).to_numpy() > 0,
+            msub["blackout_ci95"].fillna(0).to_numpy(),
+            msub["hs_latency_ci95"].fillna(0).to_numpy(),
+        )
+        axes[0].bar(
+            x + offset, eff_ms, width,
+            yerr=clipped_yerr(eff_ms, eff_ci),
+            capsize=3, color=color, edgecolor="white", linewidth=0.5, label=mode,
         )
 
-    ax.set_title("E3: Handshake Recovery Latency (Retransmit vs FEC)")
-    ax.set_ylabel("Latency (ms)")
-    ax.set_xticks(x)
-    ax.set_xticklabels(conditions, rotation=15, ha="right")
-    ax.legend()
-    ax.grid(axis="y", alpha=0.3)
+        w_vals = msub["wire_bytes"].fillna(0).to_numpy() / 1024.0
+        w_cis = msub["wire_bytes_ci95"].fillna(0).to_numpy() / 1024.0
+        axes[1].bar(
+            x + offset, w_vals, width,
+            yerr=clipped_yerr(w_vals, w_cis),
+            capsize=3, color=color, edgecolor="white", linewidth=0.5, label=mode,
+        )
 
-    fig.tight_layout()
-    fig.savefig(out_dir / "e3_recovery.png", dpi=180)
+    axes[0].set_title("E3a: Recovery Latency (95% CI)", fontweight="bold")
+    axes[0].set_ylabel("Recovery / Handshake Latency (ms)")
+    axes[0].set_ylim(bottom=0)
+
+    axes[1].set_title("E3b: Total Wire Bytes During Recovery", fontweight="bold")
+    axes[1].set_ylabel("Wire Bytes (KiB)")
+    axes[1].set_ylim(bottom=0)
+
+    for ax in axes:
+        apply_style(ax)
+        ax.set_xticks(x)
+        ax.set_xticklabels(conditions, rotation=16, ha="right", fontsize=9)
+
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 1.02))
+    fig.tight_layout(rect=[0, 0, 1, 0.93])
+    fig.savefig(out_dir / "e3_recovery.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
 
 

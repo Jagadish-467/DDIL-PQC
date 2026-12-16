@@ -263,7 +263,7 @@ def main() -> None:
                             initial_loss=loss,
                         )
             # Burst loss condition
-            for fec in ["none", "fixed15", "adaptive"]:
+            for fec in ["none", "fixed13", "fixed15", "adaptive"]:
                 for t in range(trials):
                     run_local_trial(
                         bins, cfg_dir, peer_id,
