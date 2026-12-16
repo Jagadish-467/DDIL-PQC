@@ -1,0 +1,54 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/ddil-crypto",
+    "crates/ddil-transport",
+    "crates/ddil-node",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+# Post-Quantum & Classical Cryptography (verified 2026 RustCrypto trait-compatible graph)
+x-wing = { version = "0.1.1", features = ["getrandom", "zeroize"] }
+ml-dsa = { version = "0.1.3", features = ["zeroize", "rand_core"] }
+ed25519-dalek = { version = "3.0.0", features = ["rand_core", "signature", "zeroize"] }
+sha2 = "0.11.3"
+sha3 = "0.12.0"
+hkdf = "0.13.0"
+hmac = "0.13.0"
+aes-gcm = { version = "0.11.1", features = ["zeroize"] }
+zeroize = { version = "1.9.2", features = ["derive"] }
+subtle = "2.6.1"
+rand = "0.10.5"
+rand_core = "0.10.1"
+getrandom = "0.4.4"
+
+# Serialization & COSE
+serde = { version = "1.0.230", features = ["derive"] }
+ciborium = "0.2.2"
+coset = { version = "0.4.2", features = ["std"] }
+toml = "1.2.3"
+hex = { version = "0.4.3", features = ["serde"] }
+uuid = { version = "1.29.3", features = ["v4", "serde"] }
+
+# Transport & Async Runtime
+reed-solomon-erasure = "6.0.0"
+tokio = { version = "1.54.2", features = ["full"] }
+bytes = "1.12.2"
+
+# Persistence, Logging & CLI
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled", "uuid"] }
+csv = "1.4.0"
+clap = { version = "4.6.10", features = ["derive"] }
+thiserror = "2.0.21"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "fmt"] }
+
+# Testing
+tempfile = "3.27.0"
+rand_chacha = "0.10.0"

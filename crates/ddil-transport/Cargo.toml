@@ -1,0 +1,21 @@
+[package]
+name = "ddil-transport"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Wire codecs, Reed-Solomon FEC, Merkle admission, adaptive controller, and 4-flight handshake state machine"
+
+[dependencies]
+ddil-crypto = { path = "../ddil-crypto" }
+reed-solomon-erasure.workspace = true
+sha2.workspace = true
+bytes.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+rand.workspace = true
+rand_chacha.workspace = true
+uuid.workspace = true

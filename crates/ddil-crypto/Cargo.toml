@@ -1,0 +1,34 @@
+[package]
+name = "ddil-crypto"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Pinned v1.0 hybrid post-quantum cryptography primitives for DDIL-PQC"
+
+[dependencies]
+x-wing.workspace = true
+ml-dsa.workspace = true
+ed25519-dalek.workspace = true
+sha2.workspace = true
+sha3.workspace = true
+hkdf.workspace = true
+hmac.workspace = true
+aes-gcm.workspace = true
+zeroize.workspace = true
+subtle.workspace = true
+rand.workspace = true
+rand_core.workspace = true
+getrandom.workspace = true
+serde.workspace = true
+coset.workspace = true
+ciborium.workspace = true
+toml.workspace = true
+hex.workspace = true
+uuid.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json = "1"
+rand_chacha.workspace = true
+tempfile.workspace = true
